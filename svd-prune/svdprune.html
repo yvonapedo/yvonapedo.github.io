@@ -42,6 +42,12 @@
     .compare { position: relative; width: 100%; overflow: hidden; border-radius: 8px; background: #111; user-select: none; touch-action: none; cursor: ew-resize; aspect-ratio: 4 / 3; margin: 0 auto; }
     .compare.square { aspect-ratio: 1 / 1; max-width: 560px; }
     .compare img, .compare .layer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+    /* LIBERO videos: three portrait rectangles on one line, also on phones */
+    .video-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; max-width: 760px; margin: 0 auto; }
+    .video-box { position: relative; aspect-ratio: 3 / 4; border-radius: 8px; overflow: hidden; background: #111; }
+    .video-box video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+    .video-box .missing { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #aaa; font: .8rem monospace; text-align: center; padding: .5rem; }
+    @media (max-width: 600px) { .video-row { gap: 6px; } .video-cell .fig-caption { font-size: .75rem; } }
     figure img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
     .compare .top { clip-path: inset(0 50% 0 0); }
     .compare .bar { position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; background: #fff; transform: translateX(-50%); box-shadow: 0 0 6px rgba(0,0,0,.5); pointer-events: none; }
@@ -350,10 +356,22 @@
         <p class="fig-caption"><b>POPE.</b> Encoder-side selection at 4 tokens.</p>
       </div>
       <div class="column is-full">
-        <figure>
-          <img src="images/qualitative_libero.png" alt="LIBERO decoder-side pruning" onerror="this.outerHTML='<div class=&quot;notification is-light has-text-centered&quot; style=&quot;font-family:monospace&quot;>Figure 3: add images/qualitative_libero.png</div>'">
-          <p class="fig-caption"><b>LIBERO-Spatial and LIBERO-Object.</b> Decoder-side pruning to 56 tokens across timesteps.</p>
-        </figure>
+        <h3 class="title is-5" style="margin-top:.5rem">OpenVLA rollouts on LIBERO (56 of 256 tokens)</h3>
+        <div class="video-row">
+          <div class="video-cell">
+            <div class="video-box"><video src="videos/libero_1.mp4" autoplay muted loop playsinline preload="metadata"></video></div>
+            <p class="fig-caption"><b>LIBERO-Spatial</b></p>
+          </div>
+          <div class="video-cell">
+            <div class="video-box"><video src="videos/libero_2.mp4" autoplay muted loop playsinline preload="metadata"></video></div>
+            <p class="fig-caption"><b>LIBERO-Object</b></p>
+          </div>
+          <div class="video-cell">
+            <div class="video-box"><video src="videos/libero_3.mp4" autoplay muted loop playsinline preload="metadata"></video></div>
+            <p class="fig-caption"><b>LIBERO-Goal</b></p>
+          </div>
+        </div>
+        <p class="fig-caption">OpenVLA with decoder-side SVD-Prune keeping 56 of 256 visual tokens.</p>
       </div>
     </div>
   </div>
@@ -451,6 +469,18 @@ document.querySelectorAll('.compare').forEach(box => {
   box.addEventListener('pointerdown', e => { drag = true; box.setPointerCapture(e.pointerId); set(e.clientX); });
   box.addEventListener('pointermove', e => drag && set(e.clientX));
   box.addEventListener('pointerup', () => drag = false);
+});
+
+/* videos: show the expected file name if one is missing */
+document.querySelectorAll('.video-box video').forEach(v => {
+  const show = () => {
+    if (v.parentNode.querySelector('.missing')) return;
+    v.style.display = 'none';
+    const m = document.createElement('div'); m.className = 'missing';
+    m.textContent = 'Add ' + v.getAttribute('src'); v.parentNode.appendChild(m);
+  };
+  v.addEventListener('error', show);
+  if (v.error || v.networkState === HTMLMediaElement.NETWORK_NO_SOURCE) show();
 });
 
 /* full LLaVA-1.5-7B table (Table 1 of the paper). TextVQA may be [layer-8, layer-12*] */
