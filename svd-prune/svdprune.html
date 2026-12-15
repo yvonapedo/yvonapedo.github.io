@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SVD-Prune: Spectral Vision Token Pruning under Extreme Compression</title>
+  <meta name="description" content="SVD-Prune: training-free, attention-independent visual token pruning for VLMs and VLAs via SVD and leverage scores. WACV 2027.">
+  <meta property="og:title" content="SVD-Prune: Spectral Vision Token Pruning under Extreme Compression">
+  <meta property="og:description" content="Up to 99.3% fewer visual tokens and a 4.18× end-to-end speedup, training-free. WACV 2027.">
+  <meta property="og:image" content="static/images/teaser_pruned.png">
+
+  <link href="https://fonts.googleapis.com/css?family=Google+Sans|Noto+Sans|Castoro" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@0.9.4/css/bulma.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jpswalsh/academicons@1/css/academicons.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+    onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}]})"></script>
+
+  <style>
+    body { font-family: 'Noto Sans', sans-serif; }
+    .publication-title, .title, .subtitle, .navbar, .button { font-family: 'Google Sans', 'Noto Sans', sans-serif; }
+    .publication-title { font-size: 2.6rem !important; line-height: 1.2; }
+    .publication-title .brand { color: #e0602c; }
+    .publication-authors { font-family: 'Google Sans', sans-serif; font-size: 1.2rem; }
+    .publication-authors a { color: hsl(204, 86%, 53%) !important; }
+    .publication-authors a:hover { text-decoration: underline; }
+    .author-block { display: inline-block; }
+    .publication-venue { color: #555; font-weight: 600; font-size: 1.15rem; margin-top: .4rem; }
+    .publication-links { margin-top: 1rem; }
+    .link-block a { margin: 4px 2px; }
+    .button.is-dark { background-color: #363636; }
+    .button.is-dark[disabled] { opacity: .55; }
+
+    .tldr { font-size: 1.25rem; font-weight: 600; line-height: 1.55; color: #222; }
+    .content h2.title { margin-top: .5rem; }
+    .section-divider { border-top: 1px solid #eee; }
+
+    /* comparison slider */
+    .compare { position: relative; width: 100%; overflow: hidden; border-radius: 8px; background: #111; user-select: none; touch-action: none; cursor: ew-resize; aspect-ratio: 16 / 9; }
+    .compare img, .compare .layer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+    .compare .top { clip-path: inset(0 50% 0 0); }
+    .compare .bar { position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; background: #fff; transform: translateX(-50%); box-shadow: 0 0 6px rgba(0,0,0,.5); pointer-events: none; }
+    .compare .knob { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); width: 40px; height: 40px; border-radius: 50%; background: #fff; color: #333; display: flex; align-items: center; justify-content: center; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,.4); pointer-events: none; }
+    .compare .tag { position: absolute; top: 10px; padding: 3px 10px; border-radius: 4px; background: rgba(0,0,0,.65); color: #fff; font: 600 .85rem 'Google Sans', sans-serif; pointer-events: none; }
+    .compare .tag.l { left: 10px; } .compare .tag.r { right: 10px; }
+    .compare .missing { display: flex; align-items: center; justify-content: center; color: #aaa; font: .9rem monospace; text-align: center; padding: 1rem; }
+    .fig-caption { text-align: center; font-size: .95rem; color: #555; margin-top: .6rem; }
+
+    /* illustrations */
+    .illus { background: #fafafa; border: 1px solid #eee; border-radius: 8px; padding: 1rem; height: 100%; }
+    .illus svg { width: 100%; height: auto; display: block; }
+    .illus p { margin-top: .6rem; text-align: center; font-size: .95rem; }
+
+    .step-card { border: 1px solid #eee; border-radius: 8px; padding: 1rem 1.2rem; height: 100%; }
+    .step-card .step-k { font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: #e0602c; font-weight: 700; }
+    .step-card h4 { margin: .3rem 0 .4rem !important; font-family: 'Google Sans', sans-serif; }
+    .katex-display { overflow-x: auto; overflow-y: hidden; margin: .5em 0 0 !important; }
+
+    /* demo */
+    #grid { display: grid; grid-template-columns: repeat(24, 1fr); gap: 1.5px; aspect-ratio: 1; background: #222; padding: 3px; border-radius: 6px; max-width: 320px; margin: 0 auto; }
+    #grid div { border-radius: 1px; transition: background .2s, opacity .2s; }
+    .budget { font-family: 'Google Sans', sans-serif; font-size: 2.2rem; font-weight: 700; }
+    input[type=range] { width: 100%; accent-color: #e0602c; }
+    .ticks { display: flex; justify-content: space-between; font-size: .8rem; color: #777; }
+
+    /* tables */
+    .results-table { font-variant-numeric: tabular-nums; }
+    .results-table th, .results-table td { text-align: center !important; vertical-align: middle !important; }
+    .results-table th:first-child, .results-table td:first-child { text-align: left !important; }
+    .results-table .grp { border-bottom: 2px solid #ddd; }
+    .results-table td.best { font-weight: 700; background: #fdeee6; }
+    .results-table td.van { color: #888; }
+    .results-table tr.budget-row td { background: #f5f5f5; font-family: 'Google Sans', sans-serif; font-weight: 700; color: #444; text-align: left !important; }
+    .results-table tr.ours td { background: #fdf3ee; }
+    .results-table td.top1 { font-weight: 700; color: #000; }
+    .results-table .alt { color: #888; font-size: .85em; }
+    .delta { font-size: .75rem; margin-left: 4px; color: #1f7a55; font-weight: 600; }
+    .delta.neg { color: #b03a2e; }
+
+    pre { white-space: pre-wrap; word-break: break-word; }
+    .footer .content { font-size: .9rem; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar" role="navigation" aria-label="main navigation">
+  <div class="navbar-brand">
+    <a role="button" class="navbar-burger" aria-label="menu" aria-expanded="false" data-target="navMenu">
+      <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+    </a>
+  </div>
+  <div class="navbar-menu" id="navMenu">
+    <div class="navbar-start" style="flex-grow:1; justify-content:center;">
+      <a class="navbar-item" href="https://yvonapedo.github.io"><span class="icon"><i class="fas fa-home"></i></span></a>
+      <a class="navbar-item" href="https://arxiv.org/abs/2611.02284">arXiv</a>
+      <a class="navbar-item" href="#method">Method</a>
+      <a class="navbar-item" href="#results">Results</a>
+      <a class="navbar-item" href="https://github.com/anoncvlab/svdPrune">Code</a>
+      <a class="navbar-item" href="#BibTeX">BibTeX</a>
+    </div>
+  </div>
+</nav>
+
+<!-- ================= Title ================= -->
+<section class="hero">
+  <div class="hero-body">
+    <div class="container is-max-desktop">
+      <div class="columns is-centered">
+        <div class="column has-text-centered">
+          <h1 class="title is-1 publication-title"><span class="brand">SVD-Prune</span>: Spectral Vision Token Pruning under Extreme Compression</h1>
+
+          <div class="is-size-5 publication-authors">
+            <span class="author-block"><a href="https://yvonapedo.github.io">Yvon Apedo</a><sup>1</sup>,</span>
+            <span class="author-block"><a href="#">Martyna Poreba</a><sup>2</sup>,</span>
+            <span class="author-block"><a href="#">Michal Szczepanski</a><sup>2</sup>,</span>
+            <span class="author-block"><a href="#">Samia Bouchafa</a><sup>1</sup></span>
+          </div>
+          <div class="is-size-6 publication-authors" style="margin-top:.3rem">
+            <span class="author-block"><sup>1</sup>Université Paris-Saclay, Univ Evry, IBISC</span>&nbsp;&nbsp;
+            <span class="author-block"><sup>2</sup>Université Paris-Saclay, CEA, List</span>
+          </div>
+          <div class="publication-venue">WACV 2027</div>
+
+          <div class="column has-text-centered">
+            <div class="publication-links">
+              <span class="link-block">
+                <a href="https://arxiv.org/pdf/2611.02284" class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon"><i class="fas fa-file-pdf"></i></span><span>Paper</span></a>
+              </span>
+              <span class="link-block">
+                <a href="https://arxiv.org/abs/2611.02284" class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon"><i class="ai ai-arxiv"></i></span><span>arXiv</span></a>
+              </span>
+              <span class="link-block">
+                <a href="https://github.com/anoncvlab/svdPrune" class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon"><i class="fab fa-github"></i></span><span>Code</span></a>
+              </span>
+              <span class="link-block">
+                <a href="#BibTeX" class="button is-normal is-rounded is-dark">
+                  <span class="icon"><i class="fas fa-quote-right"></i></span><span>BibTeX</span></a>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= Teaser ================= -->
+<section class="hero teaser">
+  <div class="container is-max-desktop">
+    <div class="hero-body" style="padding-top:0">
+      <div class="compare" data-left="Input (576 tokens)" data-right="SVD-Prune (16 tokens)">
+        <img class="bottom" src="static/images/teaser_pruned.png" alt="Tokens kept by SVD-Prune">
+        <img class="top" src="static/images/teaser_input.png" alt="Input image">
+      </div>
+      <p class="fig-caption">Drag to compare the full image with the <b>16 of 576</b> visual tokens SVD-Prune keeps for LLaVA-1.5-7B.</p>
+
+      <p class="tldr has-text-centered" style="margin-top:1.8rem">
+        SVD-Prune keeps the visual tokens that best span the dominant spectral subspace of the image features.
+        It needs no training and no attention maps, removes up to <span style="color:#e0602c">99.3%</span> of visual tokens,
+        and runs LLaVA-1.5-7B <span style="color:#e0602c">4.18×</span> faster end to end.
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= Abstract ================= -->
+<section class="section">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-four-fifths">
+        <h2 class="title is-3">Abstract</h2>
+        <div class="content has-text-justified">
+          <p>Vision-language models (VLMs) and vision-language-action models (VLAs) spend most of their compute on hundreds of visual tokens, many of them redundant. Most pruning methods rank tokens one at a time using local signals such as attention, and these rankings degrade badly when only a few tokens can be kept.</p>
+          <p>We reframe visual token pruning as preserving the dominant low-rank spectral structure of the visual features. <b>SVD-Prune</b> decomposes the token matrix with a singular value decomposition, keeps the rank needed to retain a target fraction of spectral energy, and selects tokens by their statistical leverage scores in that subspace. It is training-free and attention-independent, and it can be applied at the vision encoder, inside the language decoder, or in a hybrid of both.</p>
+          <p>SVD-Prune reduces visual tokens by up to 99.3%. With 16 tokens on LLaVA-1.5-7B, encoder-side pruning cuts FLOPs by 82.4% and gives a 4.18× end-to-end speedup including its own overhead, while outperforming VisionZip on all six benchmarks we report at that budget. On OpenVLA it keeps or improves LIBERO success rates with 78% fewer tokens on three of four suites.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= Problem ================= -->
+<section class="section section-divider" id="method">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3">Local scores break down under extreme compression</h2>
+    <div class="content has-text-justified">
+      <p>Attention- and similarity-based pruners score each token on its own. At moderate budgets that works, but when only a handful of tokens survive, top-scoring tokens tend to cluster on the same salient region and leave the rest of the scene unrepresented. What matters at that point is not which tokens look individually important, but which small set still <i>spans</i> the information in the image.</p>
+    </div>
+    <div class="columns">
+      <div class="column">
+        <div class="illus">
+          <svg viewBox="0 0 240 150" id="illusA"></svg>
+          <p><b>Local scoring.</b> High-attention tokens pile up on one region.</p>
+        </div>
+      </div>
+      <div class="column">
+        <div class="illus">
+          <svg viewBox="0 0 240 150" id="illusB"></svg>
+          <p><b>Spectral selection.</b> High-leverage tokens cover the dominant subspace.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= Method ================= -->
+<section class="section">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3">Spectral token selection</h2>
+
+    <figure>
+      <img src="static/images/pipeline.png" alt="SVD-Prune pipeline" onerror="this.outerHTML='<div class=&quot;notification is-light has-text-centered&quot; style=&quot;font-family:monospace&quot;>Figure 1: add static/images/pipeline.png</div>'">
+      <p class="fig-caption"><b>Figure 1.</b> The visual features are decomposed with SVD, the dominant spectral subspace is identified, and tokens are ranked by leverage scores to keep a compact, representative subset.</p>
+    </figure>
+
+    <div class="columns is-multiline" style="margin-top:1.2rem">
+      <div class="column is-half">
+        <div class="step-card content">
+          <span class="step-k">Step 1</span>
+          <h4>SVD of the token matrix</h4>
+          <p>The uncentered visual token matrix \(F\in\mathbb{R}^{N\times d}\) is factorised once.</p>
+          $$F = U\Sigma V^{\top}$$
+        </div>
+      </div>
+      <div class="column is-half">
+        <div class="step-card content">
+          <span class="step-k">Step 2</span>
+          <h4>Spectral energy truncation</h4>
+          <p>Keep the smallest rank \(m\) that retains a fraction \(\varepsilon\) of the energy (default \(\varepsilon = 0.8\)).</p>
+          $$m=\min\Big\{k:\textstyle\sum_{i\le k}\sigma_i^2 \big/ \sum_j \sigma_j^2 \ge \varepsilon\Big\}$$
+        </div>
+      </div>
+      <div class="column is-half">
+        <div class="step-card content">
+          <span class="step-k">Step 3</span>
+          <h4>Rank-\(m\) leverage scores</h4>
+          <p>Score each token by its contribution to the retained subspace.</p>
+          $$\ell_t=\big\|U_{t,1:m}\big\|_2^2,\qquad \tilde\ell_t=\ell_t/m$$
+        </div>
+      </div>
+      <div class="column is-half">
+        <div class="step-card content">
+          <span class="step-k">Step 4</span>
+          <h4>Deterministic top-\(k\)</h4>
+          <p>Keep the \(k\) highest-leverage tokens and restore them to their original spatial order before they enter the language model.</p>
+        </div>
+      </div>
+    </div>
+
+    <h3 class="title is-4" style="margin-top:2rem">Where to prune</h3>
+    <div class="content has-text-justified">
+      <ul>
+        <li><b>Encoder-side:</b> prune right after the vision encoder, before the projector. This gives the largest savings.</li>
+        <li><b>Decoder-side:</b> prune at an intermediate LLM layer. The best layer depends on the encoder design; for OpenVLA's dual SigLIP + DINOv2 encoder, layer 16 of 32 works best.</li>
+        <li><b>Hybrid:</b> a coarse cut at the encoder followed by a further cut in the decoder.</li>
+      </ul>
+    </div>
+
+    <h3 class="title is-4" style="margin-top:2rem">Interactive: shrink the token budget</h3>
+    <div class="columns is-vcentered">
+      <div class="column is-5"><div id="grid" aria-label="24 by 24 grid of visual tokens"></div></div>
+      <div class="column">
+        <p class="budget"><span id="kval">64</span> <span class="is-size-6 has-text-grey">/ 576 tokens · <span id="pct">11.1</span>% kept</span></p>
+        <input id="k" type="range" min="0" max="7" step="1" value="3">
+        <div class="ticks"><span>576</span><span>192</span><span>128</span><span>64</span><span>32</span><span>16</span><span>8</span><span>4</span></div>
+        <p class="is-size-7 has-text-grey" style="margin-top:.8rem">Illustration only: a synthetic leverage map on LLaVA-1.5's 24 × 24 patch grid. Brighter cells have higher leverage, and orange cells are the ones kept. The budgets match the retention ratios evaluated in the paper.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= Results ================= -->
+<section class="section section-divider" id="results">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3">Results</h2>
+
+    <h3 class="title is-4">LLaVA-1.5-7B across token budgets</h3>
+    <div class="table-container">
+      <table class="table is-fullwidth is-hoverable results-table" id="mainTable">
+        <thead>
+          <tr class="grp"><th rowspan="2">Method</th><th rowspan="2">Location</th><th colspan="6">Benchmark</th></tr>
+          <tr><th>SQA</th><th>VizWiz</th><th>POPE</th><th>GQA</th><th>TextVQA</th><th>MME</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="is-size-7 has-text-grey">Decoder-side pruning is applied after the 8th LLM layer; hybrid first reduces to 64 tokens after the encoder. TextVQA values marked * use pruning after the 12th decoder layer. Bold marks the best result per budget; SVD-Prune rows are shaded.</p>
+
+    <div class="columns" style="margin-top:1.5rem">
+      <div class="column">
+        <h3 class="title is-5">Efficiency at 16 tokens</h3>
+        <div class="table-container">
+          <table class="table is-fullwidth results-table">
+            <thead><tr><th>Method</th><th>Latency</th><th>TFLOPs</th><th>Speedup</th></tr></thead>
+            <tbody>
+              <tr><td>Vanilla</td><td class="van">930 ms</td><td class="van">3.450</td><td class="van">1.00×</td></tr>
+              <tr><td>VisionZip</td><td>184.5 ms</td><td>0.604</td><td>5.04×</td></tr>
+              <tr><td><b>SVD-Prune</b></td><td>222.6 ms</td><td>0.606</td><td class="best">4.18×</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="is-size-7 has-text-grey">Latency includes the SVD overhead.</p>
+      </div>
+      <div class="column">
+        <h3 class="title is-5">OpenVLA on LIBERO (success %)</h3>
+        <div class="table-container">
+          <table class="table is-fullwidth results-table">
+            <thead><tr><th>Suite</th><th>256 tokens</th><th>56 tokens</th></tr></thead>
+            <tbody>
+              <tr><td>Spatial</td><td class="van">78.0</td><td class="best">79.6<span class="delta">+1.6</span></td></tr>
+              <tr><td>Goal</td><td class="van">75.2</td><td class="best">79.6<span class="delta">+4.4</span></td></tr>
+              <tr><td>Object</td><td class="van">72.4</td><td>71.0<span class="delta neg">−1.4</span></td></tr>
+              <tr><td>LIBERO-10</td><td class="van">55.8</td><td>47.0<span class="delta neg">−8.8</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="is-size-7 has-text-grey">Decoder-side pruning to 56 tokens (78% fewer).</p>
+      </div>
+    </div>
+
+    <h3 class="title is-4" style="margin-top:2rem">Qualitative results</h3>
+    <div class="columns is-multiline">
+      <div class="column is-full">
+        <div class="compare" data-left="Input" data-right="Leverage heatmap">
+          <img class="bottom" src="static/images/mme_heatmap.png" alt="Leverage heatmap">
+          <img class="top" src="static/images/mme_input.png" alt="MME input">
+        </div>
+        <p class="fig-caption"><b>MME.</b> Input vs. leverage-score heatmap.</p>
+      </div>
+      <div class="column is-half">
+        <div class="compare" data-left="Input" data-right="16 tokens">
+          <img class="bottom" src="static/images/textvqa_16.png" alt="TextVQA 16 tokens">
+          <img class="top" src="static/images/textvqa_input.png" alt="TextVQA input">
+        </div>
+        <p class="fig-caption"><b>TextVQA.</b> Encoder-side selection at 16 tokens.</p>
+      </div>
+      <div class="column is-half">
+        <div class="compare" data-left="Input" data-right="4 tokens">
+          <img class="bottom" src="static/images/pope_4.png" alt="POPE 4 tokens">
+          <img class="top" src="static/images/pope_input.png" alt="POPE input">
+        </div>
+        <p class="fig-caption"><b>POPE.</b> Encoder-side selection at 4 tokens.</p>
+      </div>
+      <div class="column is-full">
+        <figure>
+          <img src="static/images/qualitative_libero.png" alt="LIBERO decoder-side pruning" onerror="this.outerHTML='<div class=&quot;notification is-light has-text-centered&quot; style=&quot;font-family:monospace&quot;>Figure 3: add static/images/qualitative_libero.png</div>'">
+          <p class="fig-caption"><b>LIBERO-Spatial and LIBERO-Object.</b> Decoder-side pruning to 56 tokens across timesteps.</p>
+        </figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= Related ================= -->
+<section class="section section-divider">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3">Related Links</h2>
+    <div class="content has-text-justified">
+      <p>We compare against <a href="https://arxiv.org/abs/2412.04467">VisionZip</a>, <a href="https://arxiv.org/abs/2403.06764">FastV</a> and <a href="https://arxiv.org/abs/2410.04417">SparseVLM</a>. Experiments use <a href="https://llava-vl.github.io/">LLaVA-1.5</a> and <a href="https://openvla.github.io/">OpenVLA</a> evaluated on <a href="https://libero-project.github.io/">LIBERO</a>.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= BibTeX ================= -->
+<section class="section" id="BibTeX">
+  <div class="container is-max-desktop content">
+    <h2 class="title">BibTeX</h2>
+    <pre><code>@inproceedings{apedo2027svdprune,
+  title     = {SVD-Prune: Spectral Vision Token Pruning under Extreme Compression},
+  author    = {Apedo, Yvon and Poreba, Martyna and Szczepanski, Michal and Bouchafa, Samia},
+  booktitle = {Proceedings of the IEEE/CVF Winter Conference on Applications of Computer Vision (WACV)},
+  year      = {2027}
+}</code></pre>
+  </div>
+</section>
+
+<section class="section" style="padding-top:0">
+  <div class="container is-max-desktop content">
+    <h2 class="title is-4">Acknowledgments</h2>
+    <p>This work was supported by the Marie Skłodowska-Curie Actions COFUND programme DeMythifAI / Doctiris.</p>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="container">
+    <div class="content has-text-centered">
+      <a class="icon-link" href="https://arxiv.org/pdf/2611.02284"><i class="fas fa-file-pdf"></i></a>&nbsp;&nbsp;
+      <a class="icon-link" href="https://github.com/anoncvlab/svdPrune"><i class="fab fa-github"></i></a>
+    </div>
+    <div class="columns is-centered">
+      <div class="column is-8">
+        <div class="content has-text-centered">
+          <p>This website is licensed under a <a rel="license" href="http://creativecommons.org/licenses/by-sa/4.0/">Creative Commons Attribution-ShareAlike 4.0 International License</a>.</p>
+          <p>It borrows the <a href="https://github.com/nerfies/nerfies.github.io">Nerfies</a> project page template; thanks to its authors.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script>
+/* navbar burger */
+document.querySelectorAll('.navbar-burger').forEach(b => b.addEventListener('click', () => {
+  b.classList.toggle('is-active'); document.getElementById(b.dataset.target).classList.toggle('is-active');
+}));
+
+/* comparison sliders */
+document.querySelectorAll('.compare').forEach(box => {
+  const top = box.querySelector('.top');
+  const bar = document.createElement('div'); bar.className = 'bar';
+  const knob = document.createElement('div'); knob.className = 'knob'; knob.innerHTML = '&lsaquo;&rsaquo;';
+  const tl = document.createElement('span'); tl.className = 'tag l'; tl.textContent = box.dataset.left;
+  const tr = document.createElement('span'); tr.className = 'tag r'; tr.textContent = box.dataset.right;
+  box.append(bar, knob, tl, tr);
+  let missing = 0;
+  const fail = img => {
+    img.style.display = 'none';
+    if (++missing === 1) {
+      const m = document.createElement('div'); m.className = 'layer missing';
+      m.textContent = 'Add ' + [...box.querySelectorAll('img')].map(i => i.getAttribute('src')).join(' and ');
+      box.prepend(m);
+    }
+  };
+  box.querySelectorAll('img').forEach(img => {
+    if (img.complete && img.naturalWidth === 0) fail(img);
+    else img.addEventListener('error', () => fail(img));
+  });
+  const set = x => {
+    const r = box.getBoundingClientRect();
+    const p = Math.min(100, Math.max(0, (x - r.left) / r.width * 100));
+    top.style.clipPath = `inset(0 ${100 - p}% 0 0)`; bar.style.left = knob.style.left = p + '%';
+  };
+  let drag = false;
+  box.addEventListener('pointerdown', e => { drag = true; box.setPointerCapture(e.pointerId); set(e.clientX); });
+  box.addEventListener('pointermove', e => drag && set(e.clientX));
+  box.addEventListener('pointerup', () => drag = false);
+});
+
+/* full LLaVA-1.5-7B table (Table 1 of the paper). TextVQA may be [layer-8, layer-12*] */
+(function(){
+  const E='Encoder', D='Decoder', H='Hybrid', S='SVD-Prune';
+  const data = {
+    192: [['FastV',D,69.10,50.80,64.80,52.88,52.50,1605.00],['PDrop',D,70.02,51.10,82.30,57.30,56.50,1766.00],
+          ['SparseVLM',D,69.10,52.90,83.60,57.60,56.10,1721.00],['VisionZip',E,68.90,54.10,85.30,59.30,57.30,1782.60],
+          [S,E,70.08,54.78,87.75,59.88,57.24,1788.00],[S,D,69.87,47.77,87.34,59.94,[32.75,55.89],1801.53]],
+    128: [['FastV',D,68.60,51.30,53.40,49.60,50.60,1490.00],['PDrop',D,69.90,51.00,82.30,57.10,56.60,1664.00],
+          ['SparseVLM',D,67.10,51.80,80.50,56.00,54.90,1696.00],['VisionZip',E,68.10,52.90,83.20,57.60,55.80,1761.70],
+          [S,E,69.84,55.39,86.73,58.70,56.14,1674.00],[S,D,69.51,48.60,87.10,58.83,[33.53,54.88],1728.74]],
+    64:  [['FastV',D,51.10,50.80,38.20,46.10,47.80,1255.00],['PDrop',D,69.20,50.70,55.90,47.50,50.60,1092.00],
+          ['SparseVLM',D,69.70,50.40,77.50,53.70,53.40,1559.00],['VisionZip',E,69.00,53.70,77.00,54.10,55.05,1590.00],
+          [S,E,70.12,54.73,83.87,53.77,55.14,1575.00],[S,D,70.05,47.27,82.94,54.31,[29.22,53.59],1568.71]],
+    32:  [['FastV',D,42.60,51.70,32.50,41.50,42.50,884.60],['SparseVLM',D,57.30,51.90,67.90,48.30,46.10,1046.70],
+          ['VisionZip',E,68.80,52.90,68.70,51.80,53.10,1247.40],
+          [S,E,70.01,53.59,79.34,53.52,54.81,1436.00],[S,D,69.49,47.83,79.51,49.38,[24.02,52.95],1455.90],
+          [S,H,69.84,54.13,83.49,53.89,[33.49,55.11],1563.82]],
+    16:  [['FastV',D,42.12,50.67,31.45,41.28,40.33,877.16],['SparseVLM',D,69.04,50.87,63.15,43.89,53.97,1205.73],
+          ['VisionZip',E,69.02,51.29,63.79,44.17,53.33,1209.25],
+          [S,E,69.50,52.60,73.90,53.00,54.00,1281.00],[S,D,69.16,46.66,66.28,43.85,[19.31,51.66],1284.91],
+          [S,H,70.01,52.92,77.33,49.02,[26.74,54.75],1364.13]],
+    8:   [['FastV',D,41.85,47.02,31.00,38.06,10.99,859.32],['SparseVLM',D,67.54,48.68,62.87,41.27,23.81,990.52],
+          ['VisionZip',E,67.60,48.66,54.47,38.87,13.14,987.63],
+          [S,E,69.23,49.82,68.39,41.66,16.64,1130.72],[S,D,68.22,45.88,58.14,40.38,[13.68,15.10],1077.57],
+          [S,H,69.46,51.45,68.34,44.79,[21.55,22.07],1261.05]],
+    4:   [['FastV',D,40.01,45.98,30.98,37.81,8.09,849.32],['SparseVLM',D,67.93,48.24,60.94,40.93,19.09,950.88],
+          ['VisionZip',E,67.51,47.96,50.81,36.60,8.51,930.28],
+          [S,E,68.69,48.67,61.46,39.71,13.53,1054.81],[S,D,67.86,47.20,54.02,38.47,[8.63,12.46],1030.25],
+          [S,H,67.96,49.85,59.99,41.14,[15.85,16.85],1128.01]]
+  };
+  const tb = document.querySelector('#mainTable tbody');
+  const best = v => Array.isArray(v) ? Math.max(...v) : v;
+  const fmt = (v, j) => j === 5 ? v.toFixed(2) : v.toFixed(2);
+  const cell = (v, j, top) => {
+    const txt = Array.isArray(v) ? `${fmt(v[0],j)} <span class="alt">/ ${fmt(v[1],j)}*</span>` : fmt(v,j);
+    return `<td class="${top ? 'top1' : ''}">${txt}</td>`;
+  };
+  let html = `<tr class="budget-row"><td colspan="8">Upper bound · 576 tokens (100%)</td></tr>
+    <tr><td>Vanilla</td><td class="van">–</td><td class="van">70.43</td><td class="van">50.00</td><td class="van">86.96</td><td class="van">61.90</td><td class="van">58.20</td><td class="van">1862.00</td></tr>`;
+  [192,128,64,32,16,8,4].forEach(k => {
+    const rows = data[k];
+    const mx = [0,1,2,3,4,5].map(j => Math.max(...rows.map(r => best(r[j+2]))));
+    html += `<tr class="budget-row"><td colspan="8">Retain ${k} tokens (↓ ${(100 - k/576*100).toFixed(1)}%)</td></tr>`;
+    rows.forEach(r => {
+      const ours = r[0] === S;
+      html += `<tr class="${ours ? 'ours' : ''}"><td>${ours ? '<b>SVD-Prune</b>' : r[0]}</td><td>${r[1]}</td>` +
+        r.slice(2).map((v,j) => cell(v, j, best(v) === mx[j])).join('') + '</tr>';
+    });
+  });
+  tb.innerHTML = html;
+})();
+
+/* problem illustrations: same synthetic scene, two selection rules */
+(function(){
+  const cols = 12, rows = 7, cw = 20, ch = 20, ox = 0, oy = 5;
+  const scene = [], att = [];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const a = Math.exp(-((r-2.5)**2 + (c-3)**2) / 3);            // one salient object
+    const b = 0.55 * Math.exp(-((r-4)**2 + (c-9)**2) / 2.5);      // second object
+    scene.push(Math.min(1, a + b + .08)); att.push(a + 0.15*b);
+  }
+  const pick = (scores, k) => new Set(scores.map((v,i)=>i).sort((a,b)=>scores[b]-scores[a]).slice(0,k));
+  const lev = scene.map((v,i)=>{ const r=Math.floor(i/cols), c=i%cols;
+    // reward coverage: distinct blobs + background rows
+    return v + 0.6*Math.exp(-((r-4)**2+(c-9)**2)/1.2) + (r===6&&c%4===1?0.5:0) + (r===0&&c===10?0.45:0); });
+  const draw = (id, keep) => {
+    const s = document.getElementById(id); let h = '';
+    scene.forEach((v,i)=>{ const r=Math.floor(i/cols), c=i%cols, g=Math.round(225 - v*120);
+      const k = keep.has(i);
+      h += `<rect x="${ox+c*cw+1}" y="${oy+r*ch+1}" width="${cw-2}" height="${ch-2}" rx="2" fill="${k?'#e0602c':`rgb(${g},${g},${g+8})`}" ${k?'':'opacity="0.85"'}/>`; });
+    s.innerHTML = h;
+  };
+  draw('illusA', pick(att, 8)); draw('illusB', pick(lev, 8));
+})();
+
+/* interactive token grid */
+(function(){
+  const G = 24, grid = document.getElementById('grid'), cells = [], lev = [];
+  const blobs = [[7,8,3.2,1],[15,13,4.5,.85],[19,5,2.2,.7],[5,18,2.6,.6],[12,20,1.8,.5]];
+  let seed = 7; const rnd = () => ((seed = (seed*9301+49297) % 233280) / 233280);
+  for (let r = 0; r < G; r++) for (let c = 0; c < G; c++) {
+    let v = 0; blobs.forEach(([y,x,s,a]) => { v += a*Math.exp(-((r-y)**2+(c-x)**2)/(2*s*s)); });
+    v += 0.12*rnd(); lev.push(v);
+    const d = document.createElement('div'); grid.appendChild(d); cells.push(d);
+  }
+  const mx = Math.max(...lev), order = lev.map((v,i)=>i).sort((a,b)=>lev[b]-lev[a]);
+  const budgets = [576,192,128,64,32,16,8,4], k = document.getElementById('k');
+  function draw(){
+    const K = budgets[+k.value], keep = new Set(order.slice(0,K));
+    document.getElementById('kval').textContent = K;
+    document.getElementById('pct').textContent = (K/576*100).toFixed(1);
+    cells.forEach((d,i) => {
+      const t = lev[i]/mx;
+      if (keep.has(i) && K < 576) { d.style.background = '#e0602c'; d.style.opacity = 1; }
+      else { const g = Math.round(40 + t*130); d.style.background = `rgb(${g},${g+8},${g+28})`; d.style.opacity = K < 576 ? .55 : 1; }
+    });
+  }
+  k.addEventListener('input', draw); draw();
+})();
+</script>
+</body>
+</html>
