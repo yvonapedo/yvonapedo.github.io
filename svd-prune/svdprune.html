@@ -183,10 +183,15 @@
     <div class="columns is-centered has-text-centered">
       <div class="column is-four-fifths">
         <h2 class="title is-3">Abstract</h2>
-        <div class="content has-text-justified">
-          <p>Vision-language models (VLMs) and vision-language-action models (VLAs) spend most of their compute on hundreds of visual tokens, many of them redundant. Most pruning methods rank tokens one at a time using local signals such as attention, and these rankings degrade badly when only a few tokens can be kept.</p>
-          <p>We reframe visual token pruning as preserving the dominant low-rank spectral structure of the visual features. <b>SVD-Prune</b> decomposes the token matrix with a singular value decomposition, keeps the rank needed to retain a target fraction of spectral energy, and selects tokens by their statistical leverage scores in that subspace. It is training-free and attention-independent, and it can be applied at the vision encoder, inside the language decoder, or in a hybrid of both.</p>
-          <p>SVD-Prune reduces visual tokens by up to 99.3%. With 16 tokens on LLaVA-1.5-7B, encoder-side pruning cuts FLOPs by 82.4% and gives a 4.18× end-to-end speedup including its own overhead, while outperforming VisionZip on all six benchmarks we report at that budget. On OpenVLA it keeps or improves LIBERO success rates with 78% fewer tokens on three of four suites.</p>
+        <div class="content has-text-justified"
+          <p>
+          Vision-language models (VLMs) and vision-language-action models (VLAs) spend most of their compute on hundreds of visual tokens, many of them redundant. 
+          Most pruning methods rank tokens one at a time using local signals such as attention, and these rankings degrade badly when only a few tokens can be kept. 
+          We reframe visual token pruning as preserving the dominant low-rank spectral structure of the visual features. 
+          <b>SVD-Prune</b> decomposes the token matrix with a singular value decomposition, keeps the rank needed to retain a target fraction of spectral energy, and selects tokens by their statistical leverage scores in that subspace. 
+          It is training-free and attention-independent, and it can be applied at the vision encoder, inside the language decoder, or in a hybrid of both. SVD-Prune reduces visual tokens by up to 99.3%. 
+          With 16 tokens on LLaVA-1.5-7B, encoder-side pruning cuts FLOPs by 82.4% and gives a 4.18× end-to-end speedup including its own overhead, while outperforming VisionZip on all six benchmarks we report at that budget. On OpenVLA it keeps or improves LIBERO success rates with 78% fewer tokens on three of four suites.
+          </p>
         </div>
       </div>
     </div>
