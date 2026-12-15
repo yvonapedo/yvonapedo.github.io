@@ -38,8 +38,11 @@
     .section-divider { border-top: 1px solid #eee; }
 
     /* comparison slider */
-    .compare { position: relative; width: 100%; overflow: hidden; border-radius: 8px; background: #111; user-select: none; touch-action: none; cursor: ew-resize; aspect-ratio: 16 / 9; }
-    .compare img, .compare .layer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+    /* the box takes the shape of the images it holds (set in JS); this is only the shape before they load */
+    .compare { position: relative; width: 100%; overflow: hidden; border-radius: 8px; background: #111; user-select: none; touch-action: none; cursor: ew-resize; aspect-ratio: 4 / 3; margin: 0 auto; }
+    .compare.square { aspect-ratio: 1 / 1; max-width: 560px; }
+    .compare img, .compare .layer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+    figure img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
     .compare .top { clip-path: inset(0 50% 0 0); }
     .compare .bar { position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; background: #fff; transform: translateX(-50%); box-shadow: 0 0 6px rgba(0,0,0,.5); pointer-events: none; }
     .compare .knob { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); width: 40px; height: 40px; border-radius: 50%; background: #fff; color: #333; display: flex; align-items: center; justify-content: center; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,.4); pointer-events: none; }
@@ -153,7 +156,7 @@
 <section class="hero teaser">
   <div class="container is-max-desktop">
     <div class="hero-body" style="padding-top:0">
-      <div class="compare" data-left="Input (576 tokens)" data-right="SVD-Prune (16 tokens)">
+      <div class="compare square" data-left="Input (576 tokens)" data-right="SVD-Prune (16 tokens)">
         <img class="bottom" src="images/teaser_pruned.png" alt="Tokens kept by SVD-Prune">
         <img class="top" src="images/teaser_input.png" alt="Input image">
       </div>
@@ -214,7 +217,7 @@
     <h2 class="title is-3">Spectral token selection</h2>
 
     <figure>
-      <img src="static/images/pipeline.png" alt="SVD-Prune pipeline" onerror="this.outerHTML='<div class=&quot;notification is-light has-text-centered&quot; style=&quot;font-family:monospace&quot;>Figure 1: add static/images/pipeline.png</div>'">
+      <img src="images/pipeline.png" alt="SVD-Prune pipeline" onerror="this.outerHTML='<div class=&quot;notification is-light has-text-centered&quot; style=&quot;font-family:monospace&quot;>Figure 1: add images/pipeline.png</div>'">
       <p class="fig-caption"><b>Figure 1.</b> The visual features are decomposed with SVD, the dominant spectral subspace is identified, and tokens are ranked by leverage scores to keep a compact, representative subset.</p>
     </figure>
 
@@ -327,28 +330,28 @@
     <div class="columns is-multiline">
       <div class="column is-full">
         <div class="compare" data-left="Input" data-right="Leverage heatmap">
-          <img class="bottom" src="static/images/mme_heatmap.png" alt="Leverage heatmap">
-          <img class="top" src="static/images/mme_input.png" alt="MME input">
+          <img class="bottom" src="images/mme_heatmap.png" alt="Leverage heatmap">
+          <img class="top" src="images/mme_input.png" alt="MME input">
         </div>
         <p class="fig-caption"><b>MME.</b> Input vs. leverage-score heatmap.</p>
       </div>
       <div class="column is-half">
         <div class="compare" data-left="Input" data-right="16 tokens">
-          <img class="bottom" src="static/images/textvqa_16.png" alt="TextVQA 16 tokens">
-          <img class="top" src="static/images/textvqa_input.png" alt="TextVQA input">
+          <img class="bottom" src="images/textvqa_16.png" alt="TextVQA 16 tokens">
+          <img class="top" src="images/textvqa_input.png" alt="TextVQA input">
         </div>
         <p class="fig-caption"><b>TextVQA.</b> Encoder-side selection at 16 tokens.</p>
       </div>
       <div class="column is-half">
         <div class="compare" data-left="Input" data-right="4 tokens">
-          <img class="bottom" src="static/images/pope_4.png" alt="POPE 4 tokens">
-          <img class="top" src="static/images/pope_input.png" alt="POPE input">
+          <img class="bottom" src="images/pope_4.png" alt="POPE 4 tokens">
+          <img class="top" src="images/pope_input.png" alt="POPE input">
         </div>
         <p class="fig-caption"><b>POPE.</b> Encoder-side selection at 4 tokens.</p>
       </div>
       <div class="column is-full">
         <figure>
-          <img src="static/images/qualitative_libero.png" alt="LIBERO decoder-side pruning" onerror="this.outerHTML='<div class=&quot;notification is-light has-text-centered&quot; style=&quot;font-family:monospace&quot;>Figure 3: add static/images/qualitative_libero.png</div>'">
+          <img src="images/qualitative_libero.png" alt="LIBERO decoder-side pruning" onerror="this.outerHTML='<div class=&quot;notification is-light has-text-centered&quot; style=&quot;font-family:monospace&quot;>Figure 3: add images/qualitative_libero.png</div>'">
           <p class="fig-caption"><b>LIBERO-Spatial and LIBERO-Object.</b> Decoder-side pruning to 56 tokens across timesteps.</p>
         </figure>
       </div>
@@ -426,9 +429,18 @@ document.querySelectorAll('.compare').forEach(box => {
       box.prepend(m);
     }
   };
+  /* fit the box to the image: same aspect ratio, never wider than the image itself */
+  const fit = img => {
+    if (!img.naturalWidth || box.classList.contains('square')) return;
+    box.style.aspectRatio = `${img.naturalWidth} / ${img.naturalHeight}`;
+    box.style.maxWidth = img.naturalWidth + 'px';
+  };
   box.querySelectorAll('img').forEach(img => {
-    if (img.complete && img.naturalWidth === 0) fail(img);
-    else img.addEventListener('error', () => fail(img));
+    if (img.complete) { img.naturalWidth === 0 ? fail(img) : fit(img); }
+    else {
+      img.addEventListener('error', () => fail(img));
+      img.addEventListener('load', () => fit(img));
+    }
   });
   const set = x => {
     const r = box.getBoundingClientRect();
